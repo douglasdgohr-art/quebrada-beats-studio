@@ -1,0 +1,26 @@
+QUEBRADA BEATS STUDIO
+=====================
+
+Como abrir no computador
+1. Descompacte esta pasta.
+2. Os sons ficam em arquivos separados, e o navegador só carrega esses arquivos se a pasta
+   for aberta por um servidor local. Abrir o index.html com dois cliques não carrega os sons.
+   Na pasta, rode um destes comandos:
+     python -m http.server 8000      (se tiver Python)
+     npx serve .                     (se tiver Node.js)
+3. Abra http://localhost:8000 no Chrome.
+
+Para colocar na internet e instalar como app
+Envie a pasta inteira (index.html, pasta i e pasta d) para qualquer hospedagem de site estático,
+como Netlify, Vercel, GitHub Pages ou Cloudflare Pages.
+Depois abra o endereço no Chrome do Android e toque em "Instalar app" (ou menu > Adicionar à tela inicial).
+O app abre em tela cheia e, depois da primeira visita, funciona sem internet.
+
+Observações
+- Fora do Claude, os projetos ficam salvos só no navegador do aparelho.
+- Fora do Claude, exportar MP3/WAV baixa o arquivo direto pelo navegador.
+
+Sons
+Todos os instrumentos e kits de bateria são gravações (samples) do banco GeneralUser GS v1.471,
+de S. Christian Collins, liberado para uso livre em música, inclusive comercial.
+https://schristiancollins.com/generaluser.php
