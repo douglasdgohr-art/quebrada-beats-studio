@@ -213,6 +213,15 @@ input[type=range]{accent-color:var(--y)}
 #v-pj{padding:14px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin:10px 0 20px}
 .pc{background:var(--p1);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#libbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#libbar input{flex:1;min-width:150px;height:40px;background:var(--p1);border:1px solid #3a3a40;border-radius:8px;padding:0 10px}
+#libbar select{height:40px;background:var(--p1);border:1px solid #3a3a40;border-radius:8px;padding:0 8px}
+#fchips{padding:4px 0}
+#fchips button{min-height:34px}
+#ftools{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}
+.pc .fd{display:inline-block;background:#2f2f35;border-radius:6px;padding:1px 6px;margin-right:4px;color:#ddd}
+.pc.tr{opacity:.85;box-shadow:inset 0 0 0 1px #5a2a2a}
+.empty{color:var(--mut);padding:18px;text-align:center;background:var(--p1);border-radius:10px;grid-column:1/-1}
 .pc.cur{box-shadow:inset 0 0 0 2px var(--y)}
 .pc h4{margin:0;font-size:15px;overflow:hidden;text-overflow:ellipsis}
 .pc p{margin:0;font-size:12px;color:var(--mut)}
@@ -311,7 +320,17 @@ input[type=range]{accent-color:var(--y)}
   <section id="v-pj" class="v">
     <div class="biglogo">QUEBRADA <b>BEATS</b></div>
     <p class="note" id="stnote">Salvando automaticamente neste aparelho.</p>
-    <div class="grp" style="margin-top:12px">
+    <h3 style="margin:12px 0 0">Minhas músicas</h3>
+    <div id="libbar">
+      <button id="bsavet" class="pri">Salvar música…</button>
+      <button id="bnfold">+ Nova pasta</button>
+      <input id="lsearch" type="search" placeholder="Buscar pelo título" aria-label="Buscar pelo título">
+      <select id="lsort" aria-label="Ordenar"><option value="up">Mais recentes</option><option value="old">Mais antigas</option><option value="made">Data de criação</option><option value="name">Título (A–Z)</option></select>
+    </div>
+    <div class="chips" id="fchips"></div>
+    <div id="ftools"></div>
+    <div class="cards" id="plist"></div>
+    <div class="grp">
       <h3>Exportar a música</h3>
       <div class="tools">
         <button id="bmp3" class="pri">Exportar MP3</button>
@@ -330,8 +349,6 @@ input[type=range]{accent-color:var(--y)}
         <button id="bimp" type="button">Abrir backup</button><input id="fimp" type="file" accept=".json,application/json" hidden>
       </div>
     </div>
-    <h3 style="margin:4px 0 0">Seus projetos</h3>
-    <div class="cards" id="plist"></div>
     <div class="grp"><h3>Sons</h3><p class="note">Todos os instrumentos e kits de bateria tocam gravações reais (samples) do banco GeneralUser GS v1.471, de S. Christian Collins, liberado para uso livre em música, inclusive comercial. Saiba mais em <a href="https://schristiancollins.com/generaluser.php" style="color:var(--y)">schristiancollins.com</a>.</p></div>
   </section>
   <div id="dock"><div id="dockh"></div><div id="dockb"></div></div>
@@ -653,44 +670,108 @@ let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('s
 
 /* ===================== SALVAR (conta + aparelho) ===================== */
 let db=null,uidMe=null,LIST=[],svT=0,saving=false,again=false;
-const LS='qb.projects.v1';
+const LS='qb.projects.v1',LF='qb.folders.v1',TRASH_DAYS=30;
+UI.fold=UI.fold||'*';UI.q='';UI.sort='up';
 function lsAll(){try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return{}}}
-function lsPut(p){try{const a=lsAll();a[p.id]={name:p.name,up:Date.now(),json:JSON.stringify(p)};localStorage.setItem(LS,JSON.stringify(a));localStorage.setItem('qb.last',p.id)}catch(e){}}
+function lsSet(a){try{localStorage.setItem(LS,JSON.stringify(a))}catch(e){toast('Sem espaço para salvar neste aparelho')}}
+function meta(p){return{name:p.name||'Sem título',up:p.up||Date.now(),made:p.made||p.up||Date.now(),folder:p.folder||'',del:p.del||0,bpm:p.bpm,json:JSON.stringify(p)}}
+function lsPut(p){const a=lsAll();a[p.id]=meta(p);lsSet(a);if(!p.del)localStorage.setItem('qb.last',p.id)}
 function save(){clearTimeout(svT);svT=setTimeout(doSave,1200)}
+async function putRec(p){lsPut(p);if(db&&uidMe){try{await db.doc('data/users/'+uidMe+'/'+p.id).set(meta(p));return true}catch(e){return false}}return true}
 async function doSave(){
+  clearTimeout(svT);P.made=P.made||Date.now();P.up=Date.now();
   lsPut(P);
   if(!db||!uidMe){if(UI.v==='pj')renderPj();return}
   if(saving){again=true;return}saving=true;
-  try{await db.doc('data/users/'+uidMe+'/'+P.id).set({name:P.name,up:Date.now(),bpm:P.bpm,json:JSON.stringify(P)});$('stnote').textContent='Salvo na sua conta e neste aparelho.'}catch(e){$('stnote').textContent='Não consegui salvar na conta agora. O projeto está salvo neste aparelho.'}
+  try{await db.doc('data/users/'+uidMe+'/'+P.id).set(meta(P));$('stnote').textContent='Salvo na sua conta e neste aparelho.'}catch(e){$('stnote').textContent='Não consegui salvar na conta agora. A música está salva neste aparelho.'}
   saving=false;if(again){again=false;doSave()}
 }
+/* pastas */
+let FOLD=null;
+function lfAll(){try{return JSON.parse(localStorage.getItem(LF)||'[]')}catch(e){return[]}}
+async function loadFolders(){let f=lfAll();if(db&&uidMe){try{const s=await db.doc('data/users/'+uidMe+'/__pastas').get();if(s.exists){const x=s.data();if(Array.isArray(x.list))f=[...new Set([...f,...x.list])]}}catch(e){}}FOLD=f;return f}
+async function saveFolders(){try{localStorage.setItem(LF,JSON.stringify(FOLD))}catch(e){}if(db&&uidMe){try{await db.doc('data/users/'+uidMe+'/__pastas').set({list:FOLD,up:Date.now()})}catch(e){}}}
+function allFolders(){const f=new Set(FOLD||[]);LIST.forEach(p=>{if(p.folder&&!p.del)f.add(p.folder)});return[...f].sort((a,b)=>a.localeCompare(b,'pt-BR'))}
 async function listProjects(){
-  const loc=lsAll();const m={};Object.entries(loc).forEach(([id,v])=>m[id]={id,name:v.name,up:v.up,src:'aparelho'});
-  if(db&&uidMe){try{const s=await db.collection('data/users/'+uidMe).get();s.docs.forEach(d=>{const x=d.data();if(!m[d.id]||m[d.id].up<=x.up)m[d.id]={id:d.id,name:x.name,up:x.up,src:'conta'};else m[d.id].src='conta'})}catch(e){}}
-  LIST=Object.values(m).sort((a,b)=>b.up-a.up);return LIST;
+  const loc=lsAll();const m={};Object.entries(loc).forEach(([id,v])=>m[id]={id,name:v.name,up:v.up,made:v.made||v.up,folder:v.folder||'',del:v.del||0,src:'aparelho'});
+  if(db&&uidMe){try{const s=await db.collection('data/users/'+uidMe).get();s.docs.forEach(d=>{if(d.id.startsWith('__'))return;const x=d.data();if(!m[d.id]||m[d.id].up<=x.up)m[d.id]={id:d.id,name:x.name,up:x.up,made:x.made||x.up,folder:x.folder||'',del:x.del||0,src:'conta'};else m[d.id].src='conta'})}catch(e){}}
+  LIST=Object.values(m).sort((a,b)=>b.up-a.up);
+  const lim=Date.now()-TRASH_DAYS*864e5;for(const p of LIST.filter(p=>p.del&&p.del<lim))await purge(p.id);
+  return LIST;
 }
 async function getProject(id){
   const loc=lsAll()[id];let best=loc?{up:loc.up,json:loc.json}:null;
   if(db&&uidMe){try{const s=await db.doc('data/users/'+uidMe+'/'+id).get();if(s.exists){const x=s.data();if(!best||x.up>best.up)best={up:x.up,json:x.json}}}catch(e){}}
   return best?JSON.parse(best.json):null;
 }
-function fmtDate(t){const d=new Date(t);return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+async function purge(id){const a=lsAll();delete a[id];lsSet(a);if(db&&uidMe){try{await db.doc('data/users/'+uidMe+'/'+id).delete()}catch(_){}}LIST=LIST.filter(x=>x.id!==id)}
+/* muda dados de uma música (aberta ou não) sem mudar a data de atualização */
+async function editRec(id,fn){
+  if(id===P.id){fn(P);await doSave();return}
+  const p=await getProject(id);if(!p){toast('Não encontrei essa música');return}
+  p.id=id;const keep=p.up;fn(p);p.up=keep||Date.now();await putRec(p);
+}
+function fmtDate(t){const d=new Date(t);return d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function fmtDay(t){return new Date(t).toLocaleDateString('pt-BR')}
+function folderSel(cur){return `<select id="mfold" style="width:100%;height:40px;background:var(--p1);border:1px solid #3a3a40;border-radius:8px;padding:0 8px"><option value="">Sem pasta</option>${allFolders().map(f=>`<option ${f===cur?'selected':''}>${esc(f)}</option>`).join('')}<option value="__new">+ Nova pasta…</option></select><input id="mnewf" type="text" placeholder="Nome da nova pasta" style="width:100%;margin-top:6px;display:none">`}
+function bindFolderSel(){const s=$('mfold'),n=$('mnewf');if(s)s.onchange=()=>{n.style.display=s.value==='__new'?'':'none';if(s.value==='__new')n.focus()}}
+async function pickedFolder(){const s=$('mfold'),n=$('mnewf');if(!s)return'';let v=s.value;if(v==='__new'){v=(n.value||'').trim().slice(0,40);if(v&&!FOLD.includes(v)){FOLD.push(v);await saveFolders()}}return v}
+async function saveDialog(){
+  if(!FOLD)await loadFolders();
+  modal(`<h3>Salvar música</h3><p class="note">Fica guardada com a data de hoje (${fmtDay(Date.now())}).</p>
+  <label class="note" for="mval">Título</label><input id="mval" type="text" maxlength="60" style="width:100%" value="${esc(P.name==='Novo projeto'?'':P.name)}" placeholder="Nome da música">
+  <label class="note" for="mfold" style="display:block;margin-top:8px">Pasta</label>${folderSel(P.folder||(UI.fold!=='*'&&UI.fold!=='#'&&UI.fold!=='~'?UI.fold:''))}
+  <div class="acts"><button data-x>Cancelar</button><button class="pri" data-ok>Salvar</button></div>`,()=>{});
+  bindFolderSel();
+  const go=async()=>{const name=$('mval').value.trim().slice(0,60)||'Sem título';const f=await pickedFolder();closeModal();commit();P.name=name;P.folder=f;P.del=0;P.saved=Date.now();changed(false,true);await doSave();if(UI.v==='pj')renderPj();toast('“'+name+'” salva'+(f?' em '+f:'')+' · '+fmtDate(Date.now()))};
+  mcb=b=>{if(b.hasAttribute('data-ok'))go()};$('mval').onkeydown=e=>{if(e.key==='Enter')go()};$('mval').focus();
+}
+async function newFolder(after){modalAsk('Nova pasta','',async v=>{v=(v||'').trim().slice(0,40);if(!v)return;if(!FOLD)await loadFolders();if(!FOLD.includes(v)){FOLD.push(v);await saveFolders()}UI.fold=v;renderPj();toast('Pasta “'+v+'” criada');after&&after(v)})}
+async function freshProject(){if(S.on)stop();P={v:1,id:uid(),name:'Novo projeto',bpm:P.bpm,key:P.key,scale:P.scale,bars:16,swing:0,loop:{on:true,s:0,e:4},mvol:.85,lim:true,metro:false,tracks:[],made:Date.now(),folder:(UI.fold!=='*'&&UI.fold!=='#'&&UI.fold!=='~')?UI.fold:''};
+  const d=newTrack('drum');d.clips.push({id:uid(),s:0,len:4,steps:mkDrum({p:{}},4)});P.tracks.push(d);P.tracks.push(newTrack('synth',{name:'Teclado'}));UI.st=d.id;UI.sc=d.clips[0].id;U.u=[];U.r=[];pos=0;changed(true)}
 async function renderPj(){
   const pl=$('plist');if(!LIST.length)pl.innerHTML='<p class="note">Carregando…</p>';
+  if(!FOLD)await loadFolders();
   await listProjects();
-  if(!LIST.find(x=>x.id===P.id))LIST.unshift({id:P.id,name:P.name,up:Date.now(),src:'aparelho'});
-  pl.innerHTML=LIST.map(p=>`<div class="pc ${p.id===P.id?'cur':''}" data-id="${esc(p.id)}"><h4>${esc(p.name||'Sem título')}</h4><p>${p.id===P.id?'Aberto agora · ':''}Atualizado em ${fmtDate(p.up)} · salvo ${p.src==='conta'?'na sua conta':'neste aparelho'}</p><div>${p.id===P.id?'':'<button class="pri" data-a="open">Abrir</button>'}<button class="dan" data-a="del">Excluir</button></div></div>`).join('');
+  const cur=LIST.find(x=>x.id===P.id);
+  if(!cur)LIST.unshift({id:P.id,name:P.name,up:Date.now(),made:P.made||Date.now(),folder:P.folder||'',del:0,src:'aparelho'});
+  else{cur.name=P.name;cur.folder=P.folder||'';cur.del=P.del||0}
+  const live=LIST.filter(p=>!p.del),trash=LIST.filter(p=>p.del),folders=allFolders();
+  if(UI.fold!=='*'&&UI.fold!=='#'&&UI.fold!=='~'&&!folders.includes(UI.fold))UI.fold='*';
+  const cnt=f=>live.filter(p=>p.folder===f).length;
+  $('fchips').innerHTML=[['*','Todas ('+live.length+')'],['#','Sem pasta ('+cnt('')+')'],...folders.map(f=>[f,'📁 '+f+' ('+cnt(f)+')']),['~','🗑 Lixeira ('+trash.length+')']].map(([k,l])=>`<button class="${UI.fold===k?'on':''}" data-f="${esc(k)}">${esc(l)}</button>`).join('');
+  const isF=UI.fold!=='*'&&UI.fold!=='#'&&UI.fold!=='~';
+  $('ftools').innerHTML=isF?`<button data-fa="ren">Renomear pasta</button><button class="dan" data-fa="del">Apagar pasta</button>`:UI.fold==='~'?(trash.length?`<p class="note" style="margin:0;align-self:center">Itens na lixeira são apagados para sempre depois de ${TRASH_DAYS} dias.</p><button class="dan" data-fa="empty">Esvaziar lixeira</button>`:''):'';
+  let arr=UI.fold==='~'?trash:UI.fold==='*'?live:UI.fold==='#'?live.filter(p=>!p.folder):live.filter(p=>p.folder===UI.fold);
+  const q=UI.q.toLowerCase();if(q)arr=arr.filter(p=>(p.name||'').toLowerCase().includes(q));
+  const so=UI.sort;arr=[...arr].sort(so==='name'?(a,b)=>(a.name||'').localeCompare(b.name||'','pt-BR'):so==='old'?(a,b)=>a.up-b.up:so==='made'?(a,b)=>b.made-a.made:(a,b)=>b.up-a.up);
+  if(!arr.length){pl.innerHTML=`<div class="empty">${UI.fold==='~'?'A lixeira está vazia.':q?'Nenhuma música com esse título.':'Nenhuma música aqui ainda. Toque em “Salvar música…” para guardar a que está aberta.'}</div>`;return}
+  pl.innerHTML=arr.map(p=>{const me=p.id===P.id;const tr=!!p.del;
+    return `<div class="pc ${me?'cur':''} ${tr?'tr':''}" data-id="${esc(p.id)}"><h4>${esc(p.name||'Sem título')}</h4>
+    <p>${p.folder?`<span class="fd">📁 ${esc(p.folder)}</span>`:''}${me?'<b style="color:var(--y)">Aberta agora</b> · ':''}Criada em ${fmtDay(p.made||p.up)}</p>
+    <p>${tr?'Na lixeira desde '+fmtDate(p.del):'Salva em '+fmtDate(p.up)} · ${p.src==='conta'?'na sua conta':'neste aparelho'}</p>
+    <div>${tr?`<button class="pri" data-a="rest">Restaurar</button><button class="dan" data-a="kill">Excluir para sempre</button>`:`${me?'':'<button class="pri" data-a="open">Abrir</button>'}<button data-a="ren">Renomear</button><button data-a="mov">Mover</button><button class="dan" data-a="trash">Lixeira</button>`}</div></div>`}).join('');
 }
-$('plist').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id;
-  if(b.dataset.a==='open'){await doSave();const p=await getProject(id);if(p)loadProject(p);else toast('Não encontrei esse projeto')}
-  if(b.dataset.a==='del'){const it=LIST.find(x=>x.id===id);modalConfirm('Excluir “'+(it?.name||'projeto')+'”?','Isso não pode ser desfeito.',async()=>{try{const a=lsAll();delete a[id];localStorage.setItem(LS,JSON.stringify(a))}catch(_){}
-    if(db&&uidMe){try{await db.doc('data/users/'+uidMe+'/'+id).delete()}catch(_){}}
-    if(id===P.id){demo();P.name='Novo projeto';U.u=[];U.r=[];changed(true)}renderPj();toast('Projeto excluído')})}};
+$('fchips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){UI.fold=b.dataset.f;renderPj()}};
+$('lsearch').oninput=e=>{UI.q=e.target.value.trim();renderPj()};
+$('lsort').onchange=e=>{UI.sort=e.target.value;renderPj()};
+$('bsavet').onclick=saveDialog;$('bnfold').onclick=()=>newFolder();
+$('ftools').onclick=async e=>{const b=e.target.closest('[data-fa]');if(!b)return;const f=UI.fold;
+  if(b.dataset.fa==='ren')modalAsk('Renomear pasta',f,async v=>{v=(v||'').trim().slice(0,40);if(!v||v===f)return;FOLD=[...new Set(FOLD.map(x=>x===f?v:x).concat([v]))].filter(x=>x!==f);await saveFolders();for(const p of LIST.filter(p=>p.folder===f))await editRec(p.id,q=>q.folder=v);UI.fold=v;renderPj();toast('Pasta renomeada')});
+  if(b.dataset.fa==='del'){const n=LIST.filter(p=>p.folder===f&&!p.del).length;modalConfirm('Apagar a pasta “'+f+'”?',n?'As '+n+' música(s) dela não serão apagadas. Elas vão para “Sem pasta”.':'A pasta está vazia.',async()=>{FOLD=FOLD.filter(x=>x!==f);await saveFolders();for(const p of LIST.filter(p=>p.folder===f))await editRec(p.id,q=>q.folder='');UI.fold='*';renderPj();toast('Pasta apagada')})}
+  if(b.dataset.fa==='empty'){const t=LIST.filter(p=>p.del);modalConfirm('Esvaziar a lixeira?','As '+t.length+' música(s) serão apagadas para sempre. Isso não pode ser desfeito.',async()=>{for(const p of t)await purge(p.id);renderPj();toast('Lixeira esvaziada')})}};
+$('plist').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id;const it=LIST.find(x=>x.id===id)||{};const a=b.dataset.a;
+  if(a==='open'){await doSave();const p=await getProject(id);if(p){p.id=id;loadProject(p);setView('tl')}else toast('Não encontrei essa música')}
+  if(a==='ren')modalAsk('Renomear música',it.name||'',async v=>{v=(v||'').trim().slice(0,60);if(!v)return;await editRec(id,q=>q.name=v);renderPj();toast('Título alterado')});
+  if(a==='mov'){if(!FOLD)await loadFolders();modal(`<h3>Mover “${esc(it.name||'música')}”</h3>${folderSel(it.folder||'')}<div class="acts"><button data-x>Cancelar</button><button class="pri" data-ok>Mover</button></div>`,()=>{});bindFolderSel();
+    mcb=async b2=>{if(!b2.hasAttribute('data-ok'))return;const f=await pickedFolder();await editRec(id,q=>q.folder=f);renderPj();toast(f?'Movida para '+f:'Movida para “Sem pasta”')};}
+  if(a==='trash'){await editRec(id,q=>q.del=Date.now());if(id===P.id){const nx=LIST.find(x=>!x.del&&x.id!==id);const q=nx&&await getProject(nx.id);if(q){q.id=nx.id;loadProject(q)}else{await freshProject();await doSave()}}renderPj();toast('“'+(it.name||'Música')+'” foi para a lixeira')}
+  if(a==='rest'){await editRec(id,q=>q.del=0);renderPj();toast('“'+(it.name||'Música')+'” restaurada')}
+  if(a==='kill')modalConfirm('Excluir “'+(it.name||'música')+'” para sempre?','Isso não pode ser desfeito.',async()=>{await purge(id);renderPj();toast('Música excluída')})};
 function migrate(p){(p.tracks||[]).forEach(t=>{t.cells=Array.from({length:8},(_,i)=>(t.cells||[])[i]||null);t.cells.forEach(c=>{if(c&&t.type==='drum')VOX.forEach(([v])=>{c.steps[v]=c.steps[v]||Array(c.len*16).fill(0)})})});(p.tracks||[]).forEach(t=>{if(KITMAP[t.kit])t.kit=KITMAP[t.kit];if(INSMAP[t.ins])t.ins=INSMAP[t.ins];if(!KITS[t.kit])t.kit='acus';if(!INS[t.ins])t.ins='piano'});p.loop=p.loop||{on:false,s:0,e:4};p.swing=p.swing||0;p.bars=p.bars||16;p.mvol=p.mvol??.85;p.lim=p.lim??true;p.tracks=p.tracks||[];p.tracks.forEach(t=>{if(t.type==='drum')VOX.forEach(([v])=>t.clips.forEach(c=>{c.steps[v]=c.steps[v]||Array(c.len*16).fill(0)}))});return p}
 function loadProject(p){if(S.on)stop();UI.dock=false;$('dock').classList.remove('show');P=migrate(p);U.u=[];U.r=[];UI.st=P.tracks[0]?.id||null;UI.sc=P.tracks[0]?.clips[0]?.id||null;pos=0;if(G){Object.values(G.tr).forEach(n=>{try{n.pan.disconnect()}catch(e){}});G.tr={}}changed(true);loadBufs();toast('Projeto “'+P.name+'” aberto')}
-$('bnew').onclick=async()=>{await doSave();if(S.on)stop();P={v:1,id:uid(),name:'Novo projeto',bpm:P.bpm,key:P.key,scale:P.scale,bars:16,swing:0,loop:{on:true,s:0,e:4},mvol:.85,lim:true,metro:false,tracks:[]};
-  const d=newTrack('drum');d.clips.push({id:uid(),s:0,len:4,steps:mkDrum({p:{}},4)});P.tracks.push(d);P.tracks.push(newTrack('synth',{name:'Teclado'}));UI.st=d.id;UI.sc=d.clips[0].id;U.u=[];U.r=[];pos=0;changed(true);setView('tl');toast('Projeto novo criado')};
-$('bcopy').onclick=async()=>{await doSave();const n=JSON.parse(JSON.stringify(P));n.id=uid();n.name=P.name+' (cópia)';P=n;U.u=[];U.r=[];changed();await doSave();renderPj();toast('Cópia salva. Você está editando a cópia.')};
+$('bnew').onclick=async()=>{await doSave();await freshProject();setView('tl');toast('Música nova criada')};
+$('bcopy').onclick=async()=>{await doSave();const n=JSON.parse(JSON.stringify(P));n.id=uid();n.name=P.name+' (cópia)';n.made=Date.now();n.del=0;P=n;U.u=[];U.r=[];changed();await doSave();renderPj();toast('Cópia salva. Você está editando a cópia.')};
 $('bimp').onclick=()=>$('fimp').click();
 $('fimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=JSON.parse(await f.text());if(!p||!Array.isArray(p.tracks))throw 0;p.id=uid();loadProject(p);save()}catch(_){toast('Esse arquivo não é um backup do Quebrada Beats')}};
 
@@ -1058,6 +1139,7 @@ sa.addEventListener('pointermove',e=>{if(held[e.pointerId]!=null&&!e.target.clos
 ['pointerup','pointercancel','pointerleave'].forEach(x=>sa.addEventListener(x,surfUp));
 const KMAP='awsedftgyhujkolp;';
 addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.target.closest('.knob'))return;if(e.code==='Space'){e.preventDefault();S.on?stop():play();return}
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();saveDialog();return}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
   if(e.key==='r'&&!e.repeat){toggleRec();return}
   const t=T(UI.st);if(!t||e.repeat)return;const i=KMAP.indexOf(e.key);if(i<0)return;
@@ -1222,7 +1304,7 @@ function start(data){
   (async()=>{
     try{const u=await window.claude?.use?.('user');db=await window.claude?.use?.('db');if(u&&db){uidMe=await u.id();
       $('stnote').textContent='Salvando automaticamente na sua conta e neste aparelho. Os áudios gravados ficam só neste aparelho.';
-      if(!p){await listProjects();if(LIST[0]){const q=await getProject(LIST[0].id);if(q){loadProject(q)}}}
+      if(!p){await listProjects();const L0=LIST.find(x=>!x.del);if(L0){const q=await getProject(L0.id);if(q){loadProject(q)}}}
       if(UI.v==='pj')renderPj()}}catch(e){}
   })();
 }
